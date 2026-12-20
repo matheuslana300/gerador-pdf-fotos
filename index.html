@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23dc2626'/%3E%3Ctext x='32' y='42' font-size='26' font-family='Arial,sans-serif' font-weight='bold' fill='white' text-anchor='middle'%3EPDF%3C/text%3E%3C/svg%3E" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gerador de PDF a partir de Fotos</title>
+  <!-- Biblioteca jsPDF carregada via CDN (precisa de internet apenas para carregar a página) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #1a080a;
+      color: #fff5f5;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #2b0f13;
+      border: 1px solid #5c1c24;
+      padding: 24px;
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.5rem; color: #ffe4e6; }
+    p.sub { margin: 0 0 20px; color: #fda4af; font-size: 0.95rem; }
+
+    .dropzone {
+      border: 2px dashed #9f1239;
+      border-radius: 12px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      background: #1a080a99;
+      transition: 0.2s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: #fb7185;
+      background: #e11d4822;
+    }
+    .dropzone input { display: none; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 20px 0;
+      align-items: end;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 150px; }
+    label { font-size: 0.85rem; color: #fecdd3; }
+    select, input[type="text"] {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #7f1d1d;
+      background: #1a080a;
+      color: #fff5f5;
+      font-size: 0.95rem;
+    }
+    select:focus, input[type="text"]:focus {
+      outline: none;
+      border-color: #f43f5e;
+    }
+
+    button.primary {
+      background: #dc2626;
+      color: #ffffff;
+      border: none;
+      padding: 11px 20px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button.primary:hover { background: #b91c1c; }
+    button.primary:disabled { background: #5c282e; color: #e2b4b8; cursor: not-allowed; }
+
+    .preview-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .card {
+      background: #1a080a;
+      border: 1px solid #6b1d26;
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card img {
+      width: 100%;
+      height: 140px;
+      object-fit: cover;
+      border-radius: 6px;
+      background: #3a1419;
+    }
+    .card-name {
+      font-size: 0.78rem;
+      color: #fecdd3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-actions {
+      display: flex;
+      gap: 4px;
+      justify-content: space-between;
+    }
+    .card-actions button {
+      flex: 1;
+      background: #5c1922;
+      color: #fff5f5;
+      border: none;
+      border-radius: 6px;
+      padding: 5px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    .card-actions button:hover { background: #7f1d1d; }
+    .card-actions button.del { background: #991b1b; }
+    .card-actions button.del:hover { background: #ef4444; }
+
+    .status {
+      margin-top: 14px;
+      font-size: 0.9rem;
+      color: #fb7185;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Gerador de PDF de Fotos</h1>
+    <p class="sub">Tudo roda localmente no seu navegador — nenhuma foto é enviada para servidores.</p>
+
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" multiple />
+      <strong>Clique aqui ou arraste suas fotos</strong>
+      <div style="margin-top: 6px; font-size: 0.85rem; color: #fda4af;">
+        Suporta JPG, PNG e WebP (várias de uma vez)
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="field">
+        <label for="pdfName">Nome do arquivo PDF</label>
+        <input type="text" id="pdfName" value="meu-documento" />
+      </div>
+      <div class="field">
+        <label for="orientation">Orientação</label>
+        <select id="orientation">
+          <option value="p">Retrato (Vertical)</option>
+          <option value="l">Paisagem (Horizontal)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="margin">Margem (mm)</label>
+        <select id="margin">
+          <option value="0">Sem margem</option>
+          <option value="10" selected>Pequena (10 mm)</option>
+          <option value="20">Média (20 mm)</option>
+        </select>
+      </div>
+      <button class="primary" id="generateBtn" disabled>Gerar PDF</button>
+    </div>
+
+    <div id="status" class="status"></div>
+    <div id="previewList" class="preview-list"></div>
+  </div>
+
+  <script>
+    const { jsPDF } = window.jspdf;
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const previewList = document.getElementById("previewList");
+    const generateBtn = document.getElementById("generateBtn");
+    const statusEl = document.getElementById("status");
+
+    let images = []; // { id, name, dataUrl }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove("dragover");
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      handleFiles(e.dataTransfer.files);
+    });
+
+    fileInput.addEventListener("change", (e) => {
+      handleFiles(e.target.files);
+      fileInput.value = "";
+    });
+
+    function handleFiles(fileList) {
+      const files = Array.from(fileList).filter((f) => f.type.startsWith("image/"));
+      if (!files.length) return;
+
+      files.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          images.push({
+            id: crypto.randomUUID(),
+            name: file.name,
+            dataUrl: ev.target.result,
+          });
+          renderPreviews();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderPreviews() {
+      previewList.innerHTML = "";
+      generateBtn.disabled = images.length === 0;
+      statusEl.textContent = images.length
+        ? `${images.length} foto(s) pronta(s). Use ← e → para ordenar.`
+        : "";
+
+      images.forEach((img, index) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <img src="${img.dataUrl}" alt="${img.name}" />
+          <div class="card-name">${index + 1}. ${img.name}</div>
+          <div class="card-actions">
+            <button onclick="moveImage(${index}, -1)" title="Mover para esquerda">←</button>
+            <button onclick="moveImage(${index}, 1)" title="Mover para direita">→</button>
+            <button class="del" onclick="removeImage(${index})" title="Remover">✕</button>
+          </div>
+        `;
+        previewList.appendChild(card);
+      });
+    }
+
+    window.moveImage = function (index, direction) {
+      const newIndex = index + direction;
+      if (newIndex < 0 || newIndex >= images.length) return;
+      [images[index], images[newIndex]] = [images[newIndex], images[index]];
+      renderPreviews();
+    };
+
+    window.removeImage = function (index) {
+      images.splice(index, 1);
+      renderPreviews();
+    };
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    generateBtn.addEventListener("click", async () => {
+      if (!images.length) return;
+      generateBtn.disabled = true;
+      statusEl.textContent = "Gerando PDF, aguarde...";
+
+      try {
+        const orientation = document.getElementById("orientation").value;
+        const margin = Number(document.getElementById("margin").value);
+        const fileName = (document.getElementById("pdfName").value || "meu-documento").trim();
+
+        const doc = new jsPDF({ orientation, unit: "mm", format: "a4" });
+        const pageW = doc.internal.pageSize.getWidth();
+        const pageH = doc.internal.pageSize.getHeight();
+        const maxW = pageW - margin * 2;
+        const maxH = pageH - margin * 2;
+
+        for (let i = 0; i < images.length; i++) {
+          if (i > 0) doc.addPage();
+
+          const imgEl = await loadImage(images[i].dataUrl);
+          const ratio = Math.min(maxW / imgEl.naturalWidth, maxH / imgEl.naturalHeight);
+          const renderW = imgEl.naturalWidth * ratio;
+          const renderH = imgEl.naturalHeight * ratio;
+          const x = (pageW - renderW) / 2;
+          const y = (pageH - renderH) / 2;
+
+          const canvas = document.createElement("canvas");
+          canvas.width = imgEl.naturalWidth;
+          canvas.height = imgEl.naturalHeight;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(imgEl, 0, 0);
+          const jpegData = canvas.toDataURL("image/jpeg", 0.9);
+
+          doc.addImage(jpegData, "JPEG", x, y, renderW, renderH);
+        }
+
+        doc.save(`${fileName}.pdf`);
+        statusEl.textContent = `Pronto! Arquivo "${fileName}.pdf" baixado.`;
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "Erro ao gerar o PDF. Verifique se as imagens são válidas.";
+      } finally {
+        generateBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
